@@ -95,19 +95,19 @@ function createEvents(env) {
       const e1 = {
         id: uid(), name: 'СТУДЕНТ', x: 40, y: 70,
         attributes: [
-          { id: uid(), name: 'ID', isPK: true, isFK: false, notNull: true },
+          { id: uid(), name: 'id', isPK: true, isFK: false, notNull: true },
         ]
       };
       const e2 = {
         id: uid(), name: 'ПРЕДМЕТ', x: 640, y: 70,
         attributes: [
-          { id: uid(), name: 'ID', isPK: true, isFK: false, notNull: true },
+          { id: uid(), name: 'id', isPK: true, isFK: false, notNull: true },
         ]
       };
       const e3 = {
         id: uid(), name: 'ПРЕПОДАВАТЕЛЬ', x: 640, y: 360,
         attributes: [
-          { id: uid(), name: 'ID', isPK: true, isFK: false, notNull: true },
+          { id: uid(), name: 'id', isPK: true, isFK: false, notNull: true },
         ]
       };
       env.session.state.entities = [e1, e2, e3];

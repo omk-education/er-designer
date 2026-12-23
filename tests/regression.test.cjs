@@ -205,3 +205,15 @@ test('Копирование пары сохраняет данные связк
   assert.ok(fks(copy).every(a=>a.isPK && !['a','b'].includes(a.refEntityId)));
   assert.deepEqual(fks(copy).map(api.typeSpec),['INTEGER','VARCHAR(12)','INTEGER']);
 });
+test('Новый ключ связки — id, существующий ID сохраняется', () => {
+  const data = sync(model('m:n'));
+  const pk = junction(data).attributes.find(a => a.isPK);
+  assert.equal(pk.name,'id');
+  pk.name = 'ID';
+  sync(data);
+  assert.equal(junction(data).attributes.find(a=>a.isPK).name,'ID');
+  pk.isPK = false;
+  sync(data);
+  assert.equal(junction(data).attributes.filter(a=>a.name.toLowerCase()==='id').length,1);
+  assert.ok(pk.isPK);
+});

@@ -389,7 +389,7 @@ function createAttributes(env) {
         const add = (asKey) => {
           const names = new Set(draft.map(a => String(a.name || '').toLowerCase()));
           let n = draft.filter(a => !a.isFK).length + 1;
-          let nm = asKey ? 'ID' : 'Атрибут' + n;
+          let nm = asKey ? 'id' : 'Атрибут' + n;
           while (names.has(nm.toLowerCase())) nm = (asKey ? 'Ключ' : 'Атрибут') + (++n);
           const a = { id: uid(), name: nm, isPK: !!asKey, isFK: false, notNull: !!asKey };
           if (asKey) {
