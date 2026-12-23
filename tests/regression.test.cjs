@@ -1,24 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-
-// Запускаем код самого HTML без загрузки DOM и без отдельной копии алгоритмов.
-const html = fs.readFileSync(path.join(__dirname, '..', 'ER-Designer v2.8.1.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-new Function(script); // проверка синтаксиса всего приложения
-const build = new Function(script.split('// Public API')[0] + `
-  return {
-    compareModels, teacherReportText, typeSpec, structureTables, validate,
-    duplicate(data) {
-      state = data; selectedIds = data.entities.filter(e=>!e.shadow).map(e=>e.id);
-      render = toast = generateSchema = updateUndoRedo = () => {};
-      duplicateSelection(); return state;
-    },
-    sync(data) { state = data; syncModel(); return state; }
-  };
-})(); return app;`);
-const { compareModels: grade, sync, typeSpec, structureTables, validate, teacherReportText } = build();
+const { createEditor: build } = require('../src/editor.cjs');
+const { compareModels: grade } = require('../src/assessment.cjs');
+const { sync, typeSpec, structureTables, validate, teacherReportText } = build();
 const key = (id, name, dataType = 'INTEGER') => ({ id, name, dataType, isPK: true, notNull: true });
 function model(type = '1:n', prefix = '') {
   const [leftCardinality, rightCardinality] = type.split(':');
