@@ -1,18 +1,20 @@
-name: ER-Designer regression tests
+name: ER-Designer CI
 
 on:
   push:
-    branches: [main, 'codex/er-designer-2.8.1']
+    branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  regression:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,4 +22,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/regression.test.cjs
+      - name: Build and test modules
+        run: npm run check
+      - name: Install browser driver
+        run: npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright-core@1.56.1
+      - name: Test offline HTML in Chrome
+        run: npm run test:browser
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Checksum
+        run: cd dist && sha256sum *.html > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: er-designer
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: er-designer
+          path: dist
+      - name: Publish verified standalone HTML
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --generate-notes --title "ER-Designer $GITHUB_REF_NAME" *.html SHA256SUMS
