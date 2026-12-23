@@ -47,7 +47,7 @@ function referencedKey(parent, fk) {
 }
 
 function desiredFkName(parent, pk) {
-  const pkName = (pk && pk.name) || 'ID';
+  const pkName = (pk && pk.name) || 'id';
   const base = String(tableNameOf(parent) || 'FK').trim().replace(/\s+/g, '_');
   return base + '_' + pkName;
 }

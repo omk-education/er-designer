@@ -31,7 +31,7 @@ function syncModel(state, { viewMode, junctionPoint, slotOf }) {
         name: r.name || 'Связь',
         x: here.x,
         y: here.y,
-        attributes: [{ id: uid(), name: 'ID', isPK: true, isFK: false, notNull: true, generated: true, dataType: 'INTEGER' }]
+        attributes: [{ id: uid(), name: 'id', isPK: true, isFK: false, notNull: true, generated: true, dataType: 'INTEGER' }]
       };
       ['chen', 'logical', 'physical'].forEach(m => {
         const p = m === hereMode ? here : junctionPoint(left, right, m);
@@ -108,9 +108,9 @@ function syncModel(state, { viewMode, junctionPoint, slotOf }) {
       a.name = uniqueAttrName(e, desiredFkName(parent, referencedKey(parent, a)), a.id);
     }
     if (e.shadow && !e.attributes.some(a => a.isPK)) {
-      const id = e.attributes.find(a => a.generated && !a.isFK && a.name === 'ID');
+      const id = e.attributes.find(a => a.generated && !a.isFK && a.name?.toLowerCase() === 'id');
       if (id) { id.isPK = true; id.notNull = true; }
-      else e.attributes.unshift({ id: uid(), name: uniqueAttrName(e, 'ID', null), isPK: true,
+      else e.attributes.unshift({ id: uid(), name: uniqueAttrName(e, 'id', null), isPK: true,
         isFK: false, notNull: true, generated: true, dataType: 'INTEGER' });
     }
   });

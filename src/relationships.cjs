@@ -225,7 +225,7 @@ function createRelationships(env) {
     </div>
     <div class="field">
       <label class="field-label" for="ent-pk">Первичный ключ</label>
-      <input id="ent-pk" type="text" value="ID" spellcheck="false">
+      <input id="ent-pk" type="text" value="id" spellcheck="false">
     </div>
     <div class="field">
       <label class="field-label" for="ent-attrs">Другие атрибуты <span style="font-weight:400;color:var(--text-3)">— можно пропустить</span></label>
@@ -250,7 +250,7 @@ function createRelationships(env) {
           env.dialogs.$('#ent-name').focus();
           return false;
         }
-        const pk = (env.dialogs.$('#ent-pk').value || '').trim() || 'ID';
+        const pk = (env.dialogs.$('#ent-pk').value || '').trim() || 'id';
         const seen = new Set([pk.toLowerCase()]);
         const lines = env.attributes.parseAttrPaste(env.dialogs.$('#ent-attrs').value || '').items;
         const attrs = lines.filter(d => {

@@ -38,6 +38,10 @@ async function run() {
       return fs.readFile(await file.path());
     };
     await page.goto(pathToFileURL(output).href);
+    await page.click('[data-tool="entity"]');
+    await page.click('#canvas-svg', {position:{x:450,y:330}});
+    assert.equal(await page.inputValue('#ent-pk'),'id');
+    await page.click('#modal-cancel');
     await load(project);
     for (const mode of ['logical','chen','physical']) {
       await page.click('#mode-'+mode);
