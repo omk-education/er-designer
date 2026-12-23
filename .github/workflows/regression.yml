@@ -22,11 +22,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build and test modules
+      - name: Build, regression and performance tests
         run: npm run check
       - name: Install browser driver
         run: npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright-core@1.56.1
-      - name: Test offline HTML in Chrome
+      - name: Check offline editor, recovery and SVG performance in Chrome
         run: npm run test:browser
       - name: Check release version
         if: startsWith(github.ref, 'refs/tags/')
