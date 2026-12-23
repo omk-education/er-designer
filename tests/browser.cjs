@@ -44,6 +44,17 @@ async function run() {
       await page.locator('#mode-'+mode+'.active').waitFor();
       assert.equal(await page.locator('#world g[data-type="entity"]').count(),mode==='chen'?2:3);
     }
+    await page.click('#btn-undo');
+    await page.locator('#mode-chen.active').waitFor();
+    await page.click('#btn-redo');
+    await page.locator('#mode-physical.active').waitFor();
+    await page.waitForFunction(() => {
+      const data = JSON.parse(localStorage.getItem('er-designer-project'));
+      return data?.viewMode === 'physical' && data.entities[0].id === 'e0';
+    });
+    await page.reload();
+    await page.locator('#mode-physical.active').waitFor();
+    await page.locator('#world g[data-type="entity"][data-id="e0"]').waitFor();
     await page.click('[onclick="app.saveProject()"]');
     const saved = JSON.parse(await download('er-project.json'));
     assert.equal(saved.entities.find(e=>e.shadow).attributes.filter(a=>a.isFK).length,2);
@@ -64,6 +75,35 @@ async function run() {
       if (format==='png') assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
       if (format==='docx') assert.ok(bytes.includes('word/document.xml'));
     }
+    // Measure file import through first painted frame, including the SVG scene.
+    const large = {
+      entities: Array.from({length:100}, (_,i)=>({
+        id:'large'+i, name:'Таблица '+i, x: (i%10)*300, y: Math.floor(i/10)*250,
+        attributes: Array.from({length:6}, (_,k)=>({
+          id:i+'k'+k, name:'Поле '+k, isPK:k===0, dataType:'INTEGER'
+        }))
+      })),
+      relationships: Array.from({length:99}, (_,i)=>({
+        id:'link'+i, name:'Связь '+i, type:'1:n', leftEntityId:'large'+i,
+        rightEntityId:'large'+(i+1), leftCardinality:'1', rightCardinality:'n',
+        leftParticipation:'mandatory', rightParticipation:'mandatory'
+      })),
+      viewMode:'physical'
+    };
+    const start = performance.now();
+    await page.setInputFiles('#file-input', {
+      name:'large.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(large))
+    });
+    await page.locator('#world g[data-type="entity"][data-id="large99"]').waitFor({state:'attached'});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    const elapsed = performance.now()-start;
+    assert.equal(await page.locator('#world g[data-type="entity"]').count(),100);
+    console.log('100 tables, 99 links: '+elapsed.toFixed(1)+' ms');
+    assert.ok(elapsed < 5000, 'SVG import exceeded 5 s');
+    await page.evaluate(() => localStorage.setItem('er-designer-project',
+      JSON.stringify({entities:[], relationships:[], settings:{bcnf:true}})));
+    await page.reload();
+    assert.equal(await page.locator('#world g[data-type="entity"]').count(),0);
     assert.deepEqual(errors,[]);
     console.log('Offline Chrome: JSON, three models, teacher report, SVG, PNG and DOCX passed');
   } finally { await browser.close(); }
