@@ -43,6 +43,18 @@ async function run() {
     assert.equal(await page.inputValue('#ent-pk'),'id');
     await page.click('#modal-cancel');
     await load(project);
+    await page.evaluate(() => { app.openEntityModal('e0'); });
+    const paste = async selector => page.locator(selector).first().evaluate(input => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'ФИО — full_name, телефон — phone');
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await paste('.ae-name');
+    await paste('.ae-comment');
+    const pairs = await page.locator('.ae-row[data-aid]').evaluateAll(rows =>
+      rows.map(row => [row.querySelector('.ae-name').value, row.querySelector('.ae-comment').value]));
+    assert.deepEqual(pairs.slice(1), [['full_name','ФИО'], ['phone','телефон']]);
+    await page.click('#modal-cancel');
     for (const mode of ['logical','chen','physical']) {
       await page.click('#mode-'+mode);
       await page.locator('#mode-'+mode+'.active').waitFor();
