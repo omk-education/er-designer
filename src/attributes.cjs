@@ -28,19 +28,43 @@ function createAttributes(env) {
     return out.map(s => s.trim()).filter(Boolean);
   }
 
+  // Строки словаря из Word/PDF. Перенос внутри подписи или после тире
+  // не завершает пару. Тип из печатного словаря не входит в имя поля.
+  function dictionaryRows(text) {
+    if (!/[-–—]/.test(text)) return null;
+    const rows = [];
+    let pending = '';
+    for (const token of splitTopLevel(text.trim().replace(/\t+$/gm, '').replace(/\s*\n\s*(?=[–—-])|([–—-])\s*\n\s*/g, '$1 '))) {
+      const part = cleanText(pending + ' ' + token);
+      const pair = part.match(/^(.+?)\s*[-–—]\s*([a-z_][a-z0-9_]*)(?:\s+(?:VARCHAR\s*\(\d+\)|INTEGER|INT|DATE|TIME|TEXT|BOOLEAN|DOUBLE))?\.?$/i);
+      if (pair && /[а-яё]/i.test(pair[1])) {
+        rows.push({ name: pair[2], comment: cleanText(pair[1]) });
+        pending = '';
+      } else {
+        if (pending || !/[а-яё]/i.test(part)) return null;
+        pending = part;
+      }
+    }
+    return !pending && rows.length ? rows : null;
+  }
+
   /**
    * Список атрибутов из скопированного текста. Понимает:
    *  - таблицу из Excel/Word: «имя ⇥ комментарий» (строка заголовка пропускается);
    *  - «комментарий (имя), комментарий (имя)» — через запятую или с новой строки;
    *  - столбик или перечень имён через запятую.
-   * Возвращает { kind: 'table' | 'paren' | 'list', items: [{ name, comment }] }.
+   * Возвращает { kind: 'table' | 'paren' | 'dictionary' | 'list', items: [{ name, comment }] }.
    */
   function parseAttrPaste(raw) {
     const text = String(raw || '').replace(/\r/g, '');
     const lines = text.split('\n').filter(l => l.trim());
     if (!lines.length) return { kind: 'list', items: [] };
     let kind, items = [];
-    if (lines.some(l => l.includes('\t'))) {
+    const pairs = dictionaryRows(text);
+    if (pairs) {
+      kind = 'dictionary';
+      items = pairs;
+    } else if (lines.some(l => l.includes('\t'))) {
       kind = 'table';
       items = lines.map(l => {
         const c = l.split('\t');
@@ -306,7 +330,7 @@ function createAttributes(env) {
     <div class="ae-add">
       <button type="button" class="btn" data-act="add-mid"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Атрибут</button>
       <button type="button" class="btn ghost" data-act="add-key"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ключевой атрибут</button>
-      <span class="ae-paste-hint"><b>Ctrl+V</b> — вставка списка атрибутов: <i>фамилия (last_name), имя (first_name)</i> — в скобках имя, перед ним комментарий; столбик имён или таблица «имя — комментарий» из Excel и Word. Пробелы в именах заменяются на «_». Столбик, вставленный в поле комментария, раскладывается по строкам вниз.</span>
+      <span class="ae-paste-hint"><b>Ctrl+V</b> — вставка списка атрибутов: <i>ФИО — full_name, телефон — phone</i> (слева комментарий, справа имя) или <i>фамилия (last_name), имя (first_name)</i> — в скобках имя, перед ним комментарий; столбик имён или таблица «имя — комментарий» из Excel и Word. Пробелы в именах заменяются на «_». Столбик, вставленный в поле комментария, раскладывается по строкам вниз.</span>
     </div>`,
       focusSelector: focusAttrId ? '#__none' : '#ent-p-name',
       onOpen: (body) => {
@@ -452,10 +476,11 @@ function createAttributes(env) {
           const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
           const hasTab = /\t/.test(text);
           const hasParen = /\([^()]*\S[^()]*\)/.test(text);
+          const parsed = parseAttrPaste(text);
           const inComment = k === 'comment';
 
           // 1) столбик комментариев → построчно вниз от текущей строки
-          if (inComment && !hasTab && !hasParen) {
+          if (inComment && parsed.kind !== 'dictionary' && !hasTab && !hasParen) {
             if (lines.length < 2) return; // обычная вставка в поле
             e.preventDefault();
             e.stopPropagation();
@@ -476,7 +501,6 @@ function createAttributes(env) {
             return;
           }
 
-          const parsed = parseAttrPaste(text);
           const data = parsed.items;
           if (!data.length) return;
           // одно имя без скобок и таблицы — обычная вставка; в поле имени пробелы → «_»
@@ -488,7 +512,7 @@ function createAttributes(env) {
             }
             return;
           }
-          if (inComment && data.length === 1) return; // «текст (пояснение)» в комментарии — как есть
+          if (inComment && parsed.kind !== 'dictionary' && data.length === 1) return; // «текст (пояснение)» в комментарии — как есть
           e.preventDefault();
           e.stopPropagation();
 
@@ -496,7 +520,7 @@ function createAttributes(env) {
           const key = (s) => String(s || '').trim().toLowerCase();
           const byName = new Map(draft.map(a => [key(a.name), a]));
           // строка, в поле имени которой вставили: пустую или с именем по умолчанию заменяем
-          const a0 = k === 'name' ? byId(t.closest('.ae-row').dataset.aid) : null;
+          const a0 = (k === 'name' || (inComment && parsed.kind === 'dictionary')) ? byId(t.closest('.ae-row').dataset.aid) : null;
           let reuse = a0 && !a0.generated && !a0.isFK && (!key(a0.name) || /^(атрибут|ключ)\d+$/.test(key(a0.name))) ? a0 : null;
           if (reuse) byName.delete(key(reuse.name));
           let insertAt = a0 && !a0.isPK && !a0.isFK ? draft.indexOf(a0) + 1 : -1;
